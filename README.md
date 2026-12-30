@@ -12,6 +12,29 @@
 
 MicroBlaze trên FPGA đọc nhiệt độ và độ ẩm từ DHT11 thông qua ESP32-S3. Khối `onewire_ip` đảm nhiệm việc kéo thấp, nhả dây và lấy mẫu đúng thời điểm. Chương trình C trên MicroBlaze ghép các bit thành byte, kiểm tra CRC-8 và in kết quả qua UART.
 
+##  Demo Thực Nghiệm Phần Cứng 
+
+https://github.com/user-attachments/assets/fad7899d-6ef1-4637-a7f1-64ec4ff702d9
+
+### Bố cục hiển thị trong video
+- **Phần cứng trên bàn:** Kit FPGA **Arty A7-35T** (Master `onewire_ip` ở chân `Pmod JA1 / G13`) ↔ dây `DQ` có điện trở kéo lên ngoài **`2.2 kΩ`** lên `3.3 V` + dây `GND` chung ↔ **ESP32-S3** (`GPIO 4` chế độ Open-Drain giả lập 1-Wire Slave chuẩn DS18B20) ↔ cảm biến **DHT11** (`GPIO 5`).
+- **Cửa sổ bên trái màn hình (Arduino IDE – `COM8`, `115200 bps`):** Log phía **Slave (ESP32-S3)** hiển thị giá trị đọc từ DHT11 (`[DHT11] OK`) và các lệnh 1-Wire nhận được từ FPGA (`0x33`, `0x44`, `0xBE`).
+- **Cửa sổ bên phải màn hình (Vitis 2022.2 – `COM14`, `9600 bps`):** Log phía **Master (Arty A7-35T / MicroBlaze)** hiển thị kết quả giao tiếp qua Custom IP `onewire_ip_0` (`0x44A0_0000`).
+
+### Các kịch bản kiểm thử trong video (Timeline)
+
+| Mốc thời gian | Thao tác thực hiện | Mục đích kiểm chứng | Kết quả quan sát trên màn hình |
+| :---: | :--- | :--- | :--- |
+| **00:00 – 00:02** | Quay cận bộ mạch thực tế | Giới thiệu kết nối vật lý 1-Wire Open-Drain (`JA1`, `GND`, trở kéo lên `2.2 kΩ`, ESP32-S3, DHT11) | Nguồn và dây bus đấu nối hoàn chỉnh |
+| **00:03 – 00:18** | Nhấn nút **RESET** trên Arty A7-35T và bôi xanh dòng kết quả | Kiểm tra trạng thái dây rảnh, xung **Reset/Presence**, lệnh `0x33` (**Read ROM 64-bit**) và kiểm tra **CRC-8** | Vitis in `Idle DQ line level: 1`, `ROM ID: 28 11 22 33 44 55 66 56 \| CRC: OK` |
+| **00:19 – 00:40** | Chạm tay / tác động vào cảm biến **DHT11** | Kiểm chứng truyền nhận dữ liệu động thời gian thực qua chuỗi lệnh `0xCC → 0x44` (Convert) và `0xCC → 0xBE` (Read Scratchpad 9 byte) | Nhiệt độ & độ ẩm thay đổi đồng bộ trên cả 2 cửa sổ `COM8` và `COM14`, mọi khung đều **`CRC: OK`** |
+| **00:41 – 00:59** | **Rút nóng dây dữ liệu `DQ`** | Chứng minh cơ chế phát hiện **Presence** hoạt động thật (không bị giả lập/fix cứng) | Vitis lập tức báo `No device detected! (Idle line=1)`; ESP32 ngừng nhận lệnh `0x44/0xBE` |
+| **01:00 – 01:11** | **Cắm lại dây `DQ`** | Kiểm chứng khả năng tự đồng bộ và khôi phục truyền thông | Cả 2 cửa sổ tự động khôi phục đọc `Temp / Hum \| CRC: OK` ngay ở chu kỳ kế tiếp |
+
+### Giải thích nhanh các dòng log trên Vitis Terminal (`COM14`)
+- `Idle DQ line level: 1` → Thanh ghi `STATUS[3]` (`LINE_LVL`) xác nhận đường dây `DQ` đang được điện trở `2.2 kΩ` kéo lên mức logic `1` bình thường.
+- `ROM ID: 28 11 22
+
 **Kết quả trên phần cứng** — Arty A7-35T đã đọc được mã ROM `28 11 22 33 44 55 66 56` và nhận dữ liệu cảm biến với `CRC: OK`.
 
 [Mô phỏng](#mo-phong) · [Đấu nối](#dau-noi) · [Chạy trên bo mạch](#chay-thuc-te) · [Thanh ghi](#thanh-ghi) · [Kết quả](#ket-qua)
