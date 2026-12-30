@@ -1,0 +1,1 @@
+set_property -dict { PACKAGE_PIN G13 IOSTANDARD LVCMOS33 } [get_ports { dq_pin }]
